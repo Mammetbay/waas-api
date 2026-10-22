@@ -31,7 +31,11 @@ export class TenantMiddleware implements NestMiddleware {
         return next(new NotFoundException(ResponseMessages.TENANT_NOT_FOUND));
       }
 
-      req.tenantContext = tenant;
+      (req as any).tenantContext = tenant;
+      if ((req as any).raw) {
+        (req as any).raw.tenantContext = tenant;
+      }
+      this.tenantContext.setTenant(tenant);
       this.tenantContext.runWithTenant(tenant, () => next());
     } catch (err) {
       next(err);
