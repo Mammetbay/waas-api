@@ -72,6 +72,12 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('docs', app, document);
 
+  // Redirect root / to Swagger UI /docs
+  const fastify = app.getHttpAdapter().getInstance();
+  fastify.get('/', (_req: any, reply: any) => {
+    reply.redirect('/docs');
+  });
+
   const port = Number(process.env.PORT || 3000);
   await app.listen(port, '0.0.0.0');
   logger.log(`Fastify Multi-Tenant Server running on http://localhost:${port}/api/v1`);

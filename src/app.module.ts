@@ -58,9 +58,9 @@ import { TenantApplicationEntity } from './tenant-applications/tenant-applicatio
               }),
           ssl: isSsl ? { rejectUnauthorized: false } : false,
           schema: 'public',
-          // Public schema entities are auto-synced in dev; tenant entities are provisioned per-schema via TenantMigrationService
+          // Public schema entities are auto-synced in dev & initial prod; tenant entities are provisioned per-schema via TenantMigrationService
           entities: [TenantEntity, UserEntity, TenantApplicationEntity],
-          synchronize: config.get<string>('NODE_ENV', 'development') !== 'production',
+          synchronize: config.get<string>('DB_SYNCHRONIZE', 'true') === 'true',
           extra: {
             max: config.get<number>('DB_POOL_SIZE', 25),
             idleTimeoutMillis: 30000,
@@ -99,20 +99,20 @@ export class AppModule implements NestModule {
       .apply(TenantMiddleware)
       .exclude(
         { path: 'tenants', method: RequestMethod.ALL },
-        { path: 'tenants/(.*)', method: RequestMethod.ALL },
+        { path: 'tenants/{*path}', method: RequestMethod.ALL },
         { path: 'tenant-applications', method: RequestMethod.ALL },
-        { path: 'tenant-applications/(.*)', method: RequestMethod.ALL },
+        { path: 'tenant-applications/{*path}', method: RequestMethod.ALL },
         { path: 'auth', method: RequestMethod.ALL },
-        { path: 'auth/(.*)', method: RequestMethod.ALL },
+        { path: 'auth/{*path}', method: RequestMethod.ALL },
         { path: 'users', method: RequestMethod.ALL },
-        { path: 'users/(.*)', method: RequestMethod.ALL },
+        { path: 'users/{*path}', method: RequestMethod.ALL },
         { path: 'health', method: RequestMethod.ALL },
-        { path: 'health/(.*)', method: RequestMethod.ALL },
+        { path: 'health/{*path}', method: RequestMethod.ALL },
         { path: 'dashboard/platform', method: RequestMethod.ALL },
-        { path: 'dashboard/platform/(.*)', method: RequestMethod.ALL },
+        { path: 'dashboard/platform/{*path}', method: RequestMethod.ALL },
         { path: 'docs', method: RequestMethod.ALL },
-        { path: 'docs/(.*)', method: RequestMethod.ALL },
+        { path: 'docs/{*path}', method: RequestMethod.ALL },
       )
-      .forRoutes('*');
+      .forRoutes('{*path}');
   }
 }
