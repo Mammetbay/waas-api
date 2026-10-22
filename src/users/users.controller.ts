@@ -37,10 +37,11 @@ export class UsersController {
     @CurrentUser() currentUser: IJwtPayload,
     @Body() dto: CreateUserRequestDto,
   ) {
+    if (dto.role === UserRoles.SUPER_ADMIN) {
+      throw new ForbiddenException('Süper Admin hesabı arayüz/API üzerinden oluşturulamaz. Yalnızca kod/CLI script ile oluşturulmalıdır.');
+    }
+
     if (currentUser.role === UserRoles.TENANT_ADMIN) {
-      if (dto.role === UserRoles.SUPER_ADMIN) {
-        throw new ForbiddenException(ResponseMessages.FORBIDDEN);
-      }
       dto.tenantSubdomain = currentUser.tenantSubdomain;
     }
 
@@ -83,10 +84,11 @@ export class UsersController {
     @Param('id') id: string,
     @Body() dto: UpdateUserRequestDto,
   ) {
+    if (dto.role === UserRoles.SUPER_ADMIN) {
+      throw new ForbiddenException('Kullanıcı rolü Süper Admin olarak değiştirilemez.');
+    }
+
     if (currentUser.role === UserRoles.TENANT_ADMIN) {
-      if (dto.role && dto.role === UserRoles.SUPER_ADMIN) {
-        throw new ForbiddenException(ResponseMessages.FORBIDDEN);
-      }
       if (dto.tenantSubdomain && dto.tenantSubdomain !== currentUser.tenantSubdomain) {
         throw new ForbiddenException(ResponseMessages.FORBIDDEN);
       }
@@ -99,6 +101,9 @@ export class UsersController {
   @Roles(UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Update user role (Super-Admin only)' })
   async updateRole(@Param('id') id: string, @Body() dto: UpdateUserRoleRequestDto) {
+    if (dto.role === UserRoles.SUPER_ADMIN) {
+      throw new ForbiddenException('Kullanıcı rolü Süper Admin olarak değiştirilemez.');
+    }
     const updated = await this.usersService.updateRole(id, dto);
     return BaseResponse.ok(updated, ResponseMessages.UPDATED);
   }

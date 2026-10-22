@@ -17,7 +17,8 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "seed:superadmin": "ts-node src/scripts/seed-superadmin.ts"
   },
   "dependencies": {
     "@fastify/compress": "^8.0.1",
