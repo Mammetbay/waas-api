@@ -78,7 +78,19 @@ export class UsersController {
   @Patch(':id')
   @Roles(UserRoles.SUPER_ADMIN, UserRoles.TENANT_ADMIN)
   @ApiOperation({ summary: 'Update user profile' })
-  async update(@Param('id') id: string, @Body() dto: UpdateUserRequestDto) {
+  async update(
+    @CurrentUser() currentUser: IJwtPayload,
+    @Param('id') id: string,
+    @Body() dto: UpdateUserRequestDto,
+  ) {
+    if (currentUser.role === UserRoles.TENANT_ADMIN) {
+      if (dto.role && dto.role === UserRoles.SUPER_ADMIN) {
+        throw new ForbiddenException(ResponseMessages.FORBIDDEN);
+      }
+      if (dto.tenantSubdomain && dto.tenantSubdomain !== currentUser.tenantSubdomain) {
+        throw new ForbiddenException(ResponseMessages.FORBIDDEN);
+      }
+    }
     const updated = await this.usersService.update(id, dto);
     return BaseResponse.ok(updated, ResponseMessages.UPDATED);
   }

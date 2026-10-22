@@ -77,7 +77,15 @@ export class UsersService {
 
   async update(id: string, dto: UpdateUserRequestDto): Promise<UserEntity> {
     const user = await this.findById(id);
-    Object.assign(user, dto);
+    if (dto.fullName !== undefined) user.fullName = dto.fullName;
+    if (dto.tenantSubdomain !== undefined) {
+      user.tenantSubdomain = dto.tenantSubdomain ? dto.tenantSubdomain.trim() : undefined;
+    }
+    if (dto.role !== undefined) user.role = dto.role;
+    if (dto.status !== undefined) user.status = dto.status;
+    if (dto.password) {
+      user.passwordHash = await bcrypt.hash(dto.password, 10);
+    }
     return this.usersRepo.save(user);
   }
 
