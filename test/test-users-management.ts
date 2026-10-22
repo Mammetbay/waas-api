@@ -68,6 +68,28 @@ async function run() {
     tenantSubdomain: createdUser.tenantSubdomain || createdUser.tenant_subdomain,
   });
 
+  // 3b. Verify Super-Admin creation via API is rejected with 403
+  console.log('\n3b. Verifying Super-Admin creation via API is prohibited...');
+  try {
+    await request('/users', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        fullName: 'Hacker SuperAdmin',
+        email: `hacker_${Date.now()}@test.com`,
+        password: 'HackerPassword123!',
+        role: 'SUPER_ADMIN',
+      }),
+    });
+    throw new Error('Security flaw: API allowed creating SUPER_ADMIN!');
+  } catch (err: any) {
+    if (err.message.includes('403') || err.message.includes('Süper Admin hesabı arayüz/API üzerinden oluşturulamaz')) {
+      console.log('✅ Correctly blocked with 403 Forbidden:', err.message);
+    } else {
+      throw err;
+    }
+  }
+
   // 4. Update / Reassign Tenant-Admin
   console.log('\n4. Reassigning Tenant-Admin and updating profile (PATCH /users/:id)...');
   const updatedUser = await request(`/users/${createdUser.id}`, {
