@@ -1,0 +1,6 @@
+export enum LocationsEnum {
+  HEADQUARTERS = 'HEADQUARTERS',
+  BRANCH = 'BRANCH',
+  WAREHOUSE = 'WAREHOUSE',
+  SHOWROOM = 'SHOWROOM',
+}

@@ -1,0 +1,100 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import * as bcrypt from 'bcryptjs';
+import { UserEntity } from './users.entity';
+import { UpdateUserRequestDto } from './dto/requests/update-user-request.dto';
+import { UpdateUserRoleRequestDto } from './dto/requests/update-user-role-request.dto';
+import { ResponseMessages } from '../_common/enums/ResponseMessages.enum';
+import { UserRoles } from '../_common/enums/UserRoles.enum';
+import { Status } from '../_common/enums/Status.enum';
+
+@Injectable()
+export class UsersService {
+  constructor(
+    @InjectRepository(UserEntity)
+    private readonly usersRepo: Repository<UserEntity>,
+  ) {}
+
+  async findAll(): Promise<UserEntity[]> {
+    return this.usersRepo.find({ order: { createdAt: 'DESC' } });
+  }
+
+  async findById(id: string): Promise<UserEntity> {
+    const user = await this.usersRepo.findOne({ where: { id } });
+    if (!user) throw new NotFoundException(ResponseMessages.NOT_FOUND);
+    return user;
+  }
+
+  async findByEmailWithPassword(email: string): Promise<UserEntity | null> {
+    return this.usersRepo
+      .createQueryBuilder('u')
+      .addSelect('u.passwordHash')
+      .where('u.email = :email', { email })
+      .getOne();
+  }
+
+  async findBySubdomain(tenantSubdomain: string): Promise<UserEntity[]> {
+    return this.usersRepo.find({
+      where: { tenantSubdomain },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async countSuperAdmins(): Promise<number> {
+    return this.usersRepo.count({
+      where: { role: UserRoles.SUPER_ADMIN, status: Status.ACTIVE },
+    });
+  }
+
+  async create(data: Partial<UserEntity>): Promise<UserEntity> {
+    const user = this.usersRepo.create(data);
+    return this.usersRepo.save(user);
+  }
+
+  async createWithPassword(data: {
+    fullName: string;
+    email: string;
+    password: string;
+    role: UserRoles;
+    tenantSubdomain?: string;
+  }): Promise<UserEntity> {
+    const existing = await this.usersRepo.findOne({ where: { email: data.email } });
+    if (existing) {
+      throw new BadRequestException('Email is already registered');
+    }
+
+    const passwordHash = await bcrypt.hash(data.password, 10);
+    const user = this.usersRepo.create({
+      fullName: data.fullName,
+      email: data.email,
+      passwordHash,
+      role: data.role,
+      tenantSubdomain: data.tenantSubdomain,
+    });
+    return this.usersRepo.save(user);
+  }
+
+  async update(id: string, dto: UpdateUserRequestDto): Promise<UserEntity> {
+    const user = await this.findById(id);
+    Object.assign(user, dto);
+    return this.usersRepo.save(user);
+  }
+
+  async updateRole(id: string, dto: UpdateUserRoleRequestDto): Promise<UserEntity> {
+    const user = await this.findById(id);
+    user.role = dto.role;
+    return this.usersRepo.save(user);
+  }
+
+  async updatePassword(id: string, passwordHash: string): Promise<void> {
+    await this.usersRepo.update(id, { passwordHash });
+  }
+
+  async remove(id: string): Promise<{ id: string }> {
+    const user = await this.findById(id);
+    user.status = Status.PASSIVE;
+    await this.usersRepo.softRemove(user);
+    return { id };
+  }
+}
