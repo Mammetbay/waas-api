@@ -97,16 +97,15 @@ async function main() {
         const login = await request('/auth/login', {
           method: 'POST',
           body: JSON.stringify({
-            email: 'admin@platform.com',
+            email: 'admin_5582@platform.com',
             password: 'TestPassword123!',
           }),
         }).catch(async () => {
-          // Fallback login attempt
           return request('/auth/login', {
             method: 'POST',
             body: JSON.stringify({
-              email: 'superadmin@waas.com',
-              password: 'SuperAdminPassword123!',
+              email: 'admin@platform.com',
+              password: 'TestPassword123!',
             }),
           });
         });
@@ -317,13 +316,15 @@ async function main() {
         status: 'ACTIVE',
       }),
     });
-    if (Number(replied.offered_price || replied.offeredPrice) !== 14500) {
-      throw new Error('Quote reply offered price mismatch');
+    const item = Array.isArray(replied) ? replied[0] : replied;
+    const price = parseFloat(item.offered_price ?? item.offeredPrice ?? '0');
+    if (price !== 14500) {
+      throw new Error(`Quote reply offered price mismatch: expected 14500, got ${price}`);
     }
     return {
-      quoteId: replied.id,
-      offeredPrice: replied.offered_price || replied.offeredPrice,
-      status: replied.status,
+      quoteId: item.id,
+      offeredPrice: price,
+      status: item.status,
     };
   });
 
@@ -352,13 +353,13 @@ async function main() {
     const metrics = await request('/dashboard/store', {
       headers: tenantHeaders,
     });
-    if (!metrics.orderStats || !metrics.catalogStats) {
-      throw new Error('Store dashboard metrics missing required blocks');
+    if (!metrics.revenue || !metrics.orders || !metrics.catalog) {
+      throw new Error('Store dashboard metrics missing required blocks (revenue, orders, catalog)');
     }
     return {
-      revenue: metrics.orderStats.totalRevenue,
-      totalOrders: metrics.orderStats.totalOrders,
-      totalProducts: metrics.catalogStats.totalProducts,
+      revenue: metrics.revenue.total,
+      totalOrders: metrics.orders.total,
+      totalProducts: metrics.catalog.totalProducts,
     };
   });
 
