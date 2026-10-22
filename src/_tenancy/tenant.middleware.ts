@@ -16,22 +16,26 @@ export class TenantMiddleware implements NestMiddleware {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  async use(req: FastifyRequest['raw'] & { headers: Record<string, any>; tenantContext?: ITenantContext }, res: FastifyReply['raw'], next: () => void) {
-    const headerTenant = req.headers['x-tenant-id'] as string | undefined;
-    const hostHeader = (req.headers['host'] as string | undefined) ?? '';
-    const subdomain = this.extractSubdomain(headerTenant, hostHeader);
+  async use(req: FastifyRequest['raw'] & { headers: Record<string, any>; tenantContext?: ITenantContext }, res: FastifyReply['raw'], next: (err?: any) => void) {
+    try {
+      const headerTenant = req.headers['x-tenant-id'] as string | undefined;
+      const hostHeader = (req.headers['host'] as string | undefined) ?? '';
+      const subdomain = this.extractSubdomain(headerTenant, hostHeader);
 
-    if (!subdomain) {
-      return next();
+      if (!subdomain) {
+        return next();
+      }
+
+      const tenant = await this.resolveTenant(subdomain);
+      if (!tenant) {
+        return next(new NotFoundException(ResponseMessages.TENANT_NOT_FOUND));
+      }
+
+      req.tenantContext = tenant;
+      this.tenantContext.runWithTenant(tenant, () => next());
+    } catch (err) {
+      next(err);
     }
-
-    const tenant = await this.resolveTenant(subdomain);
-    if (!tenant) {
-      throw new NotFoundException(ResponseMessages.TENANT_NOT_FOUND);
-    }
-
-    req.tenantContext = tenant;
-    this.tenantContext.runWithTenant(tenant, () => next());
   }
 
   private extractSubdomain(headerTenant?: string, hostHeader?: string): string | null {

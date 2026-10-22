@@ -79,6 +79,9 @@ async function bootstrap() {
   });
 
   const port = Number(process.env.PORT || 3000);
+  process.on('unhandledRejection', (reason) => {
+    logger.error('Unhandled Promise Rejection caught:', reason);
+  });
   await app.listen(port, '0.0.0.0');
   logger.log(`Fastify Multi-Tenant Server running on http://localhost:${port}/api/v1`);
   logger.log(`Swagger Docs available at http://localhost:${port}/docs`);
