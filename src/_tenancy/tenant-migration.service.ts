@@ -15,10 +15,16 @@ export class TenantMigrationService implements OnApplicationBootstrap {
   constructor(private readonly dataSource: DataSource) {}
 
   /**
-   * On app startup, auto-migrate all active tenants to the latest schema version.
+   * On app startup, ensure public schema columns exist and auto-migrate all active tenants.
    */
   async onApplicationBootstrap(): Promise<void> {
     try {
+      await this.dataSource.query(
+        `ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS custom_domain VARCHAR(150)`,
+      );
+      await this.dataSource.query(
+        `CREATE UNIQUE INDEX IF NOT EXISTS idx_tenants_custom_domain ON public.tenants (custom_domain) WHERE custom_domain IS NOT NULL AND deleted_at IS NULL`,
+      );
       await this.migrateAllTenants();
     } catch (error) {
       this.logger.error('Failed to auto-migrate tenants on bootstrap', error);

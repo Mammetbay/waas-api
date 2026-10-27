@@ -10,12 +10,16 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiConsumes, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { FastifyRequest } from 'fastify';
 import { MediaService } from './media.service';
 import { BaseResponse } from '../_base/response/base.response';
 import { ResponseMessages } from '../_common/enums/ResponseMessages.enum';
 import { TenantGuard } from '../_common/guard/tenant.guard';
+import { JwtAuthGuard } from '../_common/guard/jwt-auth.guard';
+import { RolesGuard } from '../_common/guard/roles.guard';
+import { Roles } from '../_common/decorators/roles.decorator';
+import { UserRoles } from '../_common/enums/UserRoles.enum';
 
 @ApiTags('Tenant Store: Media Storage (MinIO)')
 @UseGuards(TenantGuard)
@@ -24,8 +28,11 @@ export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
   @Post('upload')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN, UserRoles.STAFF)
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Upload file directly to MinIO under tenant prefix' })
+  @ApiOperation({ summary: 'Upload file directly to MinIO under tenant prefix (Admin/Staff only)' })
   @ApiQuery({ name: 'folder', required: false, description: 'products, storefront, gallery, etc.' })
   @ApiQuery({ name: 'entityType', required: false })
   @ApiQuery({ name: 'entityId', required: false })
@@ -57,7 +64,10 @@ export class MediaController {
   }
 
   @Post('presigned-upload-url')
-  @ApiOperation({ summary: 'Generate a presigned upload URL for direct browser-to-MinIO upload' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN, UserRoles.STAFF)
+  @ApiOperation({ summary: 'Generate a presigned upload URL for direct browser-to-MinIO upload (Admin/Staff only)' })
   async getPresignedUploadUrl(
     @Body('filename') filename: string,
     @Body('folder') folder?: string,
@@ -70,14 +80,17 @@ export class MediaController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'List all media files for current tenant' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN, UserRoles.STAFF)
+  @ApiOperation({ summary: 'List all media files for current tenant (Admin/Staff only)' })
   async findAll() {
     const list = await this.mediaService.findAll();
     return BaseResponse.ok(list);
   }
 
   @Get('entity/:entityType/:entityId')
-  @ApiOperation({ summary: 'Get media files attached to a specific entity (e.g. product, quote)' })
+  @ApiOperation({ summary: 'Get media files attached to a specific entity (Public for visitors)' })
   async findByEntity(
     @Param('entityType') entityType: string,
     @Param('entityId') entityId: string,
@@ -87,14 +100,17 @@ export class MediaController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get single media file with presigned URL' })
+  @ApiOperation({ summary: 'Get single media file with presigned URL (Public for visitors)' })
   async findOne(@Param('id') id: string) {
     const media = await this.mediaService.getById(id);
     return BaseResponse.ok(media);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Soft-delete media record and remove object from MinIO' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Soft-delete media record and remove object from MinIO (Tenant-Admin only)' })
   async remove(@Param('id') id: string) {
     const result = await this.mediaService.removeMedia(id);
     return BaseResponse.ok(result, ResponseMessages.DELETED);

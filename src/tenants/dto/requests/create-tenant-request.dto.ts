@@ -26,6 +26,14 @@ export class CreateTenantRequestDto {
   })
   subdomain: string;
 
+  @ApiPropertyOptional({
+    example: 'mmobile.com.tr',
+    description: 'Optional custom domain mapped to this tenant (CNAME)',
+  })
+  @IsOptional()
+  @IsString()
+  customDomain?: string;
+
   @ApiProperty({ enum: BusinessTypeEnum, example: BusinessTypeEnum.ECOMMERCE_STORE })
   @IsEnum(BusinessTypeEnum)
   businessType: BusinessTypeEnum;

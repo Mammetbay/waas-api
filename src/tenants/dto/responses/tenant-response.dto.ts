@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BusinessTypeEnum } from '../../../_common/enums/BusinessType.enum';
 import { AppModulesEnum } from '../../../_common/enums/AppModules.enum';
 import { Status } from '../../../_common/enums/Status.enum';
@@ -12,6 +12,9 @@ export class TenantResponseDto {
 
   @ApiProperty()
   subdomain: string;
+
+  @ApiPropertyOptional()
+  customDomain?: string;
 
   @ApiProperty()
   fullDomain: string;

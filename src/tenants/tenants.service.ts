@@ -20,6 +20,17 @@ export class TenantsService {
     private readonly usersService: UsersService,
   ) {}
 
+  private normalizeCustomDomain(domain?: string): string | undefined {
+    if (!domain || !domain.trim()) return undefined;
+    return domain
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/^www\./, '')
+      .split('/')[0]
+      .split(':')[0];
+  }
+
   async createTenant(dto: CreateTenantRequestDto): Promise<TenantEntity> {
     const cleanSubdomain = dto.subdomain.trim().toLowerCase();
     const existing = await this.tenantRepo.findOne({
@@ -27,6 +38,16 @@ export class TenantsService {
     });
     if (existing) {
       throw new BadRequestException('Subdomain is already registered');
+    }
+
+    const cleanCustomDomain = this.normalizeCustomDomain(dto.customDomain);
+    if (cleanCustomDomain) {
+      const domainConflict = await this.tenantRepo.findOne({
+        where: { customDomain: cleanCustomDomain },
+      });
+      if (domainConflict) {
+        throw new BadRequestException(`Custom domain "${cleanCustomDomain}" is already mapped to another store`);
+      }
     }
 
     const schemaName = `tenant_${cleanSubdomain.replace(/-/g, '_')}`;
@@ -38,6 +59,7 @@ export class TenantsService {
     const tenant = this.tenantRepo.create({
       businessName: dto.businessName,
       subdomain: cleanSubdomain,
+      customDomain: cleanCustomDomain,
       schemaName,
       businessType: dto.businessType,
       activeModules: dto.activeModules,
@@ -93,6 +115,21 @@ export class TenantsService {
 
   async updateTenant(id: string, dto: UpdateTenantRequestDto): Promise<TenantEntity> {
     const tenant = await this.findTenantById(id);
+
+    if (dto.customDomain !== undefined) {
+      const cleanCustomDomain = this.normalizeCustomDomain(dto.customDomain);
+      if (cleanCustomDomain && cleanCustomDomain !== tenant.customDomain) {
+        const domainConflict = await this.tenantRepo.findOne({
+          where: { customDomain: cleanCustomDomain },
+        });
+        if (domainConflict && domainConflict.id !== id) {
+          throw new BadRequestException(`Custom domain "${cleanCustomDomain}" is already mapped to another store`);
+        }
+      }
+      tenant.customDomain = cleanCustomDomain ?? (null as any);
+      delete (dto as any).customDomain;
+    }
+
     Object.assign(tenant, dto);
     return this.tenantRepo.save(tenant);
   }

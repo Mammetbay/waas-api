@@ -13,6 +13,10 @@ export class TenantEntity extends BaseEntity {
   @Column({ length: 80 })
   subdomain: string;
 
+  @Index()
+  @Column({ name: 'custom_domain', length: 150, nullable: true })
+  customDomain?: string;
+
   @Index({ unique: true })
   @Column({ name: 'schema_name', length: 100 })
   schemaName: string;
