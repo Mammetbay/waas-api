@@ -41,4 +41,12 @@ export class CreateStorefrontSettingsRequestDto {
   @IsOptional()
   @IsObject()
   customMeta?: Record<string, any>;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  onlineOrderingEnabled?: boolean;
+
+  @ApiPropertyOptional({ example: ['STANDARD_SHIPPING', 'EXPRESS_COURIER', 'STORE_PICKUP'] })
+  @IsOptional()
+  enabledDeliveryTypes?: string[];
 }

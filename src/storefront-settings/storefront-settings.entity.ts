@@ -26,4 +26,14 @@ export class StorefrontSettingsEntity extends BaseEntity {
 
   @Column({ name: 'custom_meta', type: 'jsonb', default: {} })
   customMeta: Record<string, any>;
+
+  @Column({ name: 'online_ordering_enabled', type: 'boolean', default: true })
+  onlineOrderingEnabled: boolean;
+
+  @Column({
+    name: 'enabled_delivery_types',
+    type: 'jsonb',
+    default: ['STANDARD_SHIPPING', 'EXPRESS_COURIER', 'STORE_PICKUP', 'DIGITAL_DELIVERY'],
+  })
+  enabledDeliveryTypes: string[];
 }

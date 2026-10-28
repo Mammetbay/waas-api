@@ -13,7 +13,33 @@ export class StorefrontSettingsService extends BaseTenantRepository<StorefrontSe
 
   async getSettings() {
     const rows = await this.findAll();
-    return rows[0] ?? null;
+    const row: any = rows[0] ?? null;
+    if (!row) return null;
+    return {
+      ...row,
+      storeTitle: row.storeTitle || row.store_title,
+      tagline: row.tagline,
+      primaryColor: row.primaryColor || row.primary_color || '#0F172A',
+      accentColor: row.accentColor || row.accent_color || '#2563EB',
+      logoUrl: row.logoUrl || row.logo_url,
+      whatsappNumber: row.whatsappNumber || row.whatsapp_number,
+      instagramHandle: row.instagramHandle || row.instagram_handle,
+      customMeta: row.customMeta || row.custom_meta || {},
+      onlineOrderingEnabled:
+        row.onlineOrderingEnabled !== undefined
+          ? row.onlineOrderingEnabled
+          : row.online_ordering_enabled !== undefined
+            ? Boolean(row.online_ordering_enabled)
+            : true,
+      enabledDeliveryTypes:
+        row.enabledDeliveryTypes ||
+        row.enabled_delivery_types || [
+          'STANDARD_SHIPPING',
+          'EXPRESS_COURIER',
+          'STORE_PICKUP',
+          'DIGITAL_DELIVERY',
+        ],
+    };
   }
 
   async updateSettings(dto: UpdateStorefrontSettingsRequestDto) {
@@ -28,6 +54,8 @@ export class StorefrontSettingsService extends BaseTenantRepository<StorefrontSe
         whatsapp_number: dto.whatsappNumber,
         instagram_handle: dto.instagramHandle,
         custom_meta: dto.customMeta ? JSON.stringify(dto.customMeta) : '{}',
+        online_ordering_enabled: dto.onlineOrderingEnabled !== undefined ? dto.onlineOrderingEnabled : true,
+        enabled_delivery_types: dto.enabledDeliveryTypes ? JSON.stringify(dto.enabledDeliveryTypes) : '["STANDARD_SHIPPING", "EXPRESS_COURIER", "STORE_PICKUP", "DIGITAL_DELIVERY"]',
       });
     }
     return this.updateRow((current as any).id, {
@@ -39,6 +67,8 @@ export class StorefrontSettingsService extends BaseTenantRepository<StorefrontSe
       whatsapp_number: dto.whatsappNumber,
       instagram_handle: dto.instagramHandle,
       custom_meta: dto.customMeta ? JSON.stringify(dto.customMeta) : undefined,
+      online_ordering_enabled: dto.onlineOrderingEnabled !== undefined ? dto.onlineOrderingEnabled : undefined,
+      enabled_delivery_types: dto.enabledDeliveryTypes ? JSON.stringify(dto.enabledDeliveryTypes) : undefined,
     });
   }
 }
