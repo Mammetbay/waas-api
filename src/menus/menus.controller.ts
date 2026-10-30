@@ -18,6 +18,7 @@ import { TenantGuard } from '../_common/guard/tenant.guard';
 import { ModuleAccessGuard } from '../_common/guard/module-access.guard';
 import { JwtAuthGuard } from '../_common/guard/jwt-auth.guard';
 import { RolesGuard } from '../_common/guard/roles.guard';
+import { TenantAccessGuard } from '../_common/guard/tenant-access.guard';
 import { RequireModule } from '../_common/decorators/require-module.decorator';
 import { Roles } from '../_common/decorators/roles.decorator';
 import { AppModulesEnum } from '../_common/enums/AppModules.enum';
@@ -32,7 +33,7 @@ export class MenusController {
 
   @Post()
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Create a menu collection (Tenant-Admin only)' })
   async create(@Body() dto: CreateMenusRequestDto) {
@@ -53,7 +54,7 @@ export class MenusController {
 
   @Patch(':id')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Update menu (Tenant-Admin only)' })
   async update(@Param('id') id: string, @Body() dto: UpdateMenusRequestDto) {
@@ -62,7 +63,7 @@ export class MenusController {
 
   @Delete(':id')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Soft-delete menu (Tenant-Admin only)' })
   async remove(@Param('id') id: string) {

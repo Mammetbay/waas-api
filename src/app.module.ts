@@ -60,7 +60,10 @@ import { TenantApplicationEntity } from './tenant-applications/tenant-applicatio
           schema: 'public',
           // Public schema entities are auto-synced in dev & initial prod; tenant entities are provisioned per-schema via TenantMigrationService
           entities: [TenantEntity, UserEntity, TenantApplicationEntity],
-          synchronize: config.get<string>('DB_SYNCHRONIZE', 'true') === 'true',
+          synchronize:
+            config.get<string>('NODE_ENV') === 'production'
+              ? config.get<string>('DB_SYNCHRONIZE') === 'true'
+              : config.get<string>('DB_SYNCHRONIZE', 'true') === 'true',
           extra: {
             max: config.get<number>('DB_POOL_SIZE', 25),
             idleTimeoutMillis: 30000,

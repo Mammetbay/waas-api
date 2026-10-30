@@ -16,10 +16,13 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>(
-        'JWT_ACCESS_SECRET',
-        'super-secret-access-key-change-in-prod',
-      ),
+      secretOrKey:
+        configService.get<string>('JWT_ACCESS_SECRET') ||
+        (configService.get<string>('NODE_ENV') !== 'production'
+          ? 'dev-fallback-access-secret-never-use-in-production'
+          : (() => {
+              throw new Error('FATAL: JWT_ACCESS_SECRET environment variable is missing in production!');
+            })()),
     });
   }
 

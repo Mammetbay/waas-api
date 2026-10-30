@@ -6,6 +6,7 @@ import { ResponseMessages } from '../_common/enums/ResponseMessages.enum';
 import { TenantGuard } from '../_common/guard/tenant.guard';
 import { JwtAuthGuard } from '../_common/guard/jwt-auth.guard';
 import { RolesGuard } from '../_common/guard/roles.guard';
+import { TenantAccessGuard } from '../_common/guard/tenant-access.guard';
 import { Roles } from '../_common/decorators/roles.decorator';
 import { UserRoles } from '../_common/enums/UserRoles.enum';
 
@@ -16,7 +17,7 @@ export class DashboardController {
 
   @Get('store')
   @ApiBearerAuth()
-  @UseGuards(TenantGuard, JwtAuthGuard, RolesGuard)
+  @UseGuards(TenantGuard, JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({
     summary: 'Consolidated store analytics for tenant owner (Revenue, Orders, Low Stock, Quotes)',

@@ -18,6 +18,7 @@ import { ResponseMessages } from '../_common/enums/ResponseMessages.enum';
 import { TenantGuard } from '../_common/guard/tenant.guard';
 import { JwtAuthGuard } from '../_common/guard/jwt-auth.guard';
 import { RolesGuard } from '../_common/guard/roles.guard';
+import { TenantAccessGuard } from '../_common/guard/tenant-access.guard';
 import { Roles } from '../_common/decorators/roles.decorator';
 import { UserRoles } from '../_common/enums/UserRoles.enum';
 
@@ -29,7 +30,7 @@ export class MediaController {
 
   @Post('upload')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN, UserRoles.STAFF)
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload file directly to MinIO under tenant prefix (Admin/Staff only)' })
@@ -65,7 +66,7 @@ export class MediaController {
 
   @Post('presigned-upload-url')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN, UserRoles.STAFF)
   @ApiOperation({ summary: 'Generate a presigned upload URL for direct browser-to-MinIO upload (Admin/Staff only)' })
   async getPresignedUploadUrl(
@@ -81,7 +82,7 @@ export class MediaController {
 
   @Get()
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN, UserRoles.STAFF)
   @ApiOperation({ summary: 'List all media files for current tenant (Admin/Staff only)' })
   async findAll() {
@@ -108,7 +109,7 @@ export class MediaController {
 
   @Delete(':id')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Soft-delete media record and remove object from MinIO (Tenant-Admin only)' })
   async remove(@Param('id') id: string) {

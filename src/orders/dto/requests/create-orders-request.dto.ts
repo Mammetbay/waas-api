@@ -3,9 +3,10 @@ import {
   IsArray,
   IsEmail,
   IsEnum,
+  IsInt,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
+  IsPositive,
   IsString,
   IsUUID,
   ValidateNested,
@@ -14,21 +15,23 @@ import { Type } from 'class-transformer';
 import { DeliveryType } from '../../../_common/enums/DeliveryType.enum';
 
 export class OrderItemInputDto {
-  @ApiProperty()
+  @ApiProperty({ description: 'Target product ID' })
   @IsUUID()
   productId: string;
 
-  @ApiProperty({ example: 'iPhone 16 Pro 256GB' })
-  @IsString()
-  productName: string;
-
-  @ApiProperty({ example: 1 })
-  @IsNumber()
+  @ApiProperty({ example: 1, description: 'Order quantity, must be at least 1' })
+  @IsInt()
+  @IsPositive()
   quantity: number;
 
-  @ApiProperty({ example: 64999.0 })
-  @IsNumber()
-  unitPrice: number;
+  @ApiPropertyOptional({ example: 'iPhone 16 Pro 256GB' })
+  @IsOptional()
+  @IsString()
+  productName?: string;
+
+  @ApiPropertyOptional({ example: 64999.0 })
+  @IsOptional()
+  unitPrice?: number;
 }
 
 export class CreateOrdersRequestDto {
@@ -56,6 +59,11 @@ export class CreateOrdersRequestDto {
   @IsOptional()
   @IsEnum(DeliveryType)
   deliveryType?: DeliveryType;
+
+  @ApiPropertyOptional({ example: 'SUMMER20', description: 'Optional coupon code for discount' })
+  @IsOptional()
+  @IsString()
+  couponCode?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

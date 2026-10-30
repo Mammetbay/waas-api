@@ -19,6 +19,7 @@ import { TenantGuard } from '../_common/guard/tenant.guard';
 import { ModuleAccessGuard } from '../_common/guard/module-access.guard';
 import { JwtAuthGuard } from '../_common/guard/jwt-auth.guard';
 import { RolesGuard } from '../_common/guard/roles.guard';
+import { TenantAccessGuard } from '../_common/guard/tenant-access.guard';
 import { RequireModule } from '../_common/decorators/require-module.decorator';
 import { Roles } from '../_common/decorators/roles.decorator';
 import { AppModulesEnum } from '../_common/enums/AppModules.enum';
@@ -33,7 +34,7 @@ export class ProductsController {
 
   @Post()
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Add a product, artwork, or service item to current tenant schema (Tenant-Admin only)' })
   async create(@Body() dto: CreateProductRequestDto) {
@@ -66,7 +67,7 @@ export class ProductsController {
 
   @Patch(':id')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Update catalog item (Tenant-Admin only)' })
   async update(@Param('id') id: string, @Body() dto: UpdateProductRequestDto) {
@@ -75,7 +76,7 @@ export class ProductsController {
 
   @Delete(':id')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Soft-delete catalog item (Tenant-Admin only)' })
   async remove(@Param('id') id: string) {

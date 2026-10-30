@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsEnum, IsOptional, IsString } from 'class-validator';
 import { UserRoles } from '../../../_common/enums/UserRoles.enum';
 import { Status } from '../../../_common/enums/Status.enum';
 
@@ -14,7 +14,7 @@ export class UpdateUserRequestDto {
   @IsString()
   tenantSubdomain?: string;
 
-  @ApiPropertyOptional({ enum: UserRoles, example: UserRoles.TENANT_ADMIN })
+  @ApiPropertyOptional({ enum: UserRoles, example: UserRoles.STAFF })
   @IsOptional()
   @IsEnum(UserRoles)
   role?: UserRoles;
@@ -23,10 +23,4 @@ export class UpdateUserRequestDto {
   @IsOptional()
   @IsEnum(Status)
   status?: Status;
-
-  @ApiPropertyOptional({ example: 'NewPassword123!', description: 'Optional new password if resetting' })
-  @IsOptional()
-  @IsString()
-  @MinLength(6)
-  password?: string;
 }

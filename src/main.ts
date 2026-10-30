@@ -33,9 +33,39 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api/v1');
 
-  // Dynamic CORS for *.store.com subdomains & local dev
+  // Safe CORS with allowed list and regex support for *.store.com subdomains
+  const allowedOriginsEnv = process.env.CORS_ORIGINS;
+  const isProduction = process.env.NODE_ENV === 'production';
+
   app.enableCors({
-    origin: true,
+    origin: (origin, callback) => {
+      // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
+      if (!origin) return callback(null, true);
+
+      if (allowedOriginsEnv) {
+        const allowedList = allowedOriginsEnv.split(',').map((o) => o.trim());
+        if (allowedList.includes(origin)) return callback(null, true);
+      }
+
+      // Allow localhost in non-production
+      if (!isProduction && /^https?:\/\/localhost(:\d+)?$/.test(origin)) {
+        return callback(null, true);
+      }
+
+      // Allow tenant subdomains if ROOT_DOMAIN configured
+      const rootDomain = process.env.ROOT_DOMAIN;
+      if (rootDomain) {
+        const regex = new RegExp(`^https?:\\/\\/([a-z0-9-]+\\.)?${rootDomain.replace('.', '\\.')}(:\\d+)?$`);
+        if (regex.test(origin)) return callback(null, true);
+      }
+
+      // If in dev and no specific rule matched, permit for local testing
+      if (!isProduction) {
+        return callback(null, true);
+      }
+
+      callback(new Error(`CORS origin not allowed: ${origin}`), false);
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id'],

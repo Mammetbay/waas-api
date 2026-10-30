@@ -64,10 +64,12 @@ export class AuthService {
 
   async refreshToken(dto: RefreshTokenRequestDto) {
     try {
-      const refreshSecret = this.configService.get<string>(
-        'JWT_REFRESH_SECRET',
-        'super-secret-refresh-key-change-in-prod',
-      );
+      const refreshSecret = this.configService.get<string>('JWT_REFRESH_SECRET') ||
+        (this.configService.get<string>('NODE_ENV') !== 'production'
+          ? 'dev-fallback-refresh-secret-never-use-in-production'
+          : (() => {
+              throw new Error('FATAL: JWT_REFRESH_SECRET environment variable is missing in production!');
+            })());
       const payload: IJwtPayload = await this.jwtService.verifyAsync(dto.refreshToken, {
         secret: refreshSecret,
       });
@@ -112,14 +114,19 @@ export class AuthService {
       tenantSubdomain: user.tenantSubdomain,
     };
 
-    const accessSecret = this.configService.get<string>(
-      'JWT_ACCESS_SECRET',
-      'super-secret-access-key-change-in-prod',
-    );
-    const refreshSecret = this.configService.get<string>(
-      'JWT_REFRESH_SECRET',
-      'super-secret-refresh-key-change-in-prod',
-    );
+    const accessSecret = this.configService.get<string>('JWT_ACCESS_SECRET') ||
+      (this.configService.get<string>('NODE_ENV') !== 'production'
+        ? 'dev-fallback-access-secret-never-use-in-production'
+        : (() => {
+            throw new Error('FATAL: JWT_ACCESS_SECRET environment variable is missing in production!');
+          })());
+
+    const refreshSecret = this.configService.get<string>('JWT_REFRESH_SECRET') ||
+      (this.configService.get<string>('NODE_ENV') !== 'production'
+        ? 'dev-fallback-refresh-secret-never-use-in-production'
+        : (() => {
+            throw new Error('FATAL: JWT_REFRESH_SECRET environment variable is missing in production!');
+          })());
     const accessExpiresIn = this.configService.get<string>('JWT_ACCESS_EXPIRES_IN', '1d');
     const refreshExpiresIn = this.configService.get<string>('JWT_REFRESH_EXPIRES_IN', '7d');
 

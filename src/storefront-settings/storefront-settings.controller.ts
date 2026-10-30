@@ -7,6 +7,7 @@ import { ResponseMessages } from '../_common/enums/ResponseMessages.enum';
 import { TenantGuard } from '../_common/guard/tenant.guard';
 import { JwtAuthGuard } from '../_common/guard/jwt-auth.guard';
 import { RolesGuard } from '../_common/guard/roles.guard';
+import { TenantAccessGuard } from '../_common/guard/tenant-access.guard';
 import { Roles } from '../_common/decorators/roles.decorator';
 import { UserRoles } from '../_common/enums/UserRoles.enum';
 import { CurrentTenant } from '../_common/decorators/current-tenant.decorator';
@@ -30,7 +31,7 @@ export class StorefrontSettingsController {
 
   @Patch()
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Update storefront branding, colors, and contact details (Tenant-Admin only)' })
   async updateSettings(@Body() dto: UpdateStorefrontSettingsRequestDto) {

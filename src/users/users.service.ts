@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
@@ -8,6 +8,7 @@ import { UpdateUserRoleRequestDto } from './dto/requests/update-user-role-reques
 import { ResponseMessages } from '../_common/enums/ResponseMessages.enum';
 import { UserRoles } from '../_common/enums/UserRoles.enum';
 import { Status } from '../_common/enums/Status.enum';
+import { IJwtPayload } from '../_common/interfaces/payload.interface';
 
 @Injectable()
 export class UsersService {
@@ -24,6 +25,31 @@ export class UsersService {
     const user = await this.usersRepo.findOne({ where: { id } });
     if (!user) throw new NotFoundException(ResponseMessages.NOT_FOUND);
     return user;
+  }
+
+  async findUserForActor(actor: IJwtPayload, targetUserId: string): Promise<UserEntity> {
+    const target = await this.findById(targetUserId);
+
+    if (actor.role === UserRoles.SUPER_ADMIN) {
+      return target;
+    }
+
+    if (actor.role === UserRoles.TENANT_ADMIN) {
+      if (
+        !actor.tenantSubdomain ||
+        target.tenantSubdomain !== actor.tenantSubdomain ||
+        target.role === UserRoles.SUPER_ADMIN
+      ) {
+        throw new ForbiddenException('Bu kullanıcıya erişim veya işlem yetkiniz yok.');
+      }
+      return target;
+    }
+
+    if (actor.sub !== target.id) {
+      throw new ForbiddenException('Sadece kendi hesabınıza erişebilirsiniz.');
+    }
+
+    return target;
   }
 
   async findByEmailWithPassword(email: string): Promise<UserEntity | null> {
@@ -83,10 +109,12 @@ export class UsersService {
     }
     if (dto.role !== undefined) user.role = dto.role;
     if (dto.status !== undefined) user.status = dto.status;
-    if (dto.password) {
-      user.passwordHash = await bcrypt.hash(dto.password, 10);
-    }
     return this.usersRepo.save(user);
+  }
+
+  async resetStaffPassword(id: string, newPasswordPlain: string): Promise<void> {
+    const passwordHash = await bcrypt.hash(newPasswordPlain, 10);
+    await this.usersRepo.update(id, { passwordHash });
   }
 
   async updateRole(id: string, dto: UpdateUserRoleRequestDto): Promise<UserEntity> {

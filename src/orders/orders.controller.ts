@@ -9,6 +9,7 @@ import { TenantGuard } from '../_common/guard/tenant.guard';
 import { ModuleAccessGuard } from '../_common/guard/module-access.guard';
 import { JwtAuthGuard } from '../_common/guard/jwt-auth.guard';
 import { RolesGuard } from '../_common/guard/roles.guard';
+import { TenantAccessGuard } from '../_common/guard/tenant-access.guard';
 import { RequireModule } from '../_common/decorators/require-module.decorator';
 import { Roles } from '../_common/decorators/roles.decorator';
 import { AppModulesEnum } from '../_common/enums/AppModules.enum';
@@ -29,7 +30,7 @@ export class OrdersController {
 
   @Get()
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'List all orders for current tenant (Tenant-Admin only)' })
   async findAll() {
@@ -38,7 +39,7 @@ export class OrdersController {
 
   @Get(':id')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Get order details with line items (Tenant-Admin only)' })
   async findOne(@Param('id') id: string) {
@@ -47,7 +48,7 @@ export class OrdersController {
 
   @Patch(':id')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Update order status or notes (Tenant-Admin only)' })
   async update(@Param('id') id: string, @Body() dto: UpdateOrdersRequestDto) {

@@ -19,6 +19,7 @@ import { TenantGuard } from '../_common/guard/tenant.guard';
 import { ModuleAccessGuard } from '../_common/guard/module-access.guard';
 import { JwtAuthGuard } from '../_common/guard/jwt-auth.guard';
 import { RolesGuard } from '../_common/guard/roles.guard';
+import { TenantAccessGuard } from '../_common/guard/tenant-access.guard';
 import { RequireModule } from '../_common/decorators/require-module.decorator';
 import { Roles } from '../_common/decorators/roles.decorator';
 import { AppModulesEnum } from '../_common/enums/AppModules.enum';
@@ -44,7 +45,7 @@ export class DiscountsController {
 
   @Post()
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Create a discount coupon in current tenant schema (Tenant-Admin only)' })
   async create(@Body() dto: CreateDiscountsRequestDto) {
@@ -53,7 +54,7 @@ export class DiscountsController {
 
   @Get()
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'List all discount coupons for current tenant (Tenant-Admin only)' })
   async findAll() {
@@ -62,7 +63,7 @@ export class DiscountsController {
 
   @Get(':id')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Get discount coupon by ID (Tenant-Admin only)' })
   async findOne(@Param('id') id: string) {
@@ -71,7 +72,7 @@ export class DiscountsController {
 
   @Patch(':id')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Update discount coupon (Tenant-Admin only)' })
   async update(@Param('id') id: string, @Body() dto: UpdateDiscountsRequestDto) {
@@ -80,7 +81,7 @@ export class DiscountsController {
 
   @Delete(':id')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'Soft-delete discount coupon (Tenant-Admin only)' })
   async remove(@Param('id') id: string) {

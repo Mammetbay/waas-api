@@ -6,6 +6,7 @@ import { TenantGuard } from '../_common/guard/tenant.guard';
 import { ModuleAccessGuard } from '../_common/guard/module-access.guard';
 import { JwtAuthGuard } from '../_common/guard/jwt-auth.guard';
 import { RolesGuard } from '../_common/guard/roles.guard';
+import { TenantAccessGuard } from '../_common/guard/tenant-access.guard';
 import { RequireModule } from '../_common/decorators/require-module.decorator';
 import { Roles } from '../_common/decorators/roles.decorator';
 import { AppModulesEnum } from '../_common/enums/AppModules.enum';
@@ -20,7 +21,7 @@ export class OrderItemsController {
 
   @Get('order/:orderId')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, TenantAccessGuard)
   @Roles(UserRoles.TENANT_ADMIN, UserRoles.SUPER_ADMIN)
   @ApiOperation({ summary: 'List items belonging to an order (Tenant-Admin only)' })
   async findByOrder(@Param('orderId') orderId: string) {
