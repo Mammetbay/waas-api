@@ -1,12 +1,21 @@
+export {};
+
+const email = process.env.E2E_SUPERADMIN_EMAIL;
+const password = process.env.E2E_SUPERADMIN_PASSWORD;
+
+if (!email || !password) {
+  throw new Error('Missing required environment variables: E2E_SUPERADMIN_EMAIL and/or E2E_SUPERADMIN_PASSWORD');
+}
+
 async function main() {
   try {
     const res = await fetch('https://waas-api-demo-e67aa57945a7.herokuapp.com/api/v1/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: 'admin_5582@platform.com',
-        password: 'TestPassword123!'
-      })
+        email,
+        password,
+      }),
     });
     const loginJson: any = await res.json();
     const token = loginJson.data?.accessToken;

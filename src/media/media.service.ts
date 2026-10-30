@@ -15,6 +15,68 @@ import { TenantContextService } from '../_tenancy/tenant-context.service';
 import { MediaEntity } from './media.entity';
 import { MediaResponseDto } from './dto/responses/media-response.dto';
 import { ResponseMessages } from '../_common/enums/ResponseMessages.enum';
+const ALLOWED_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'application/pdf',
+];
+
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+
+export function detectMimeTypeFromMagicBytes(buffer: Buffer): string | null {
+  if (!buffer || buffer.length < 3) return null;
+
+  // JPEG: FF D8 FF
+  if (
+    buffer.length >= 3 &&
+    buffer[0] === 0xff &&
+    buffer[1] === 0xd8 &&
+    buffer[2] === 0xff
+  ) {
+    return 'image/jpeg';
+  }
+
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+
+  // GIF: GIF87a or GIF89a
+  if (buffer.length >= 6) {
+    const header = buffer.toString('ascii', 0, 6);
+    if (header === 'GIF87a' || header === 'GIF89a') {
+      return 'image/gif';
+    }
+  }
+
+  // WEBP: RIFF .... WEBP
+  if (
+    buffer.length >= 12 &&
+    buffer.toString('ascii', 0, 4) === 'RIFF' &&
+    buffer.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+
+  // PDF: %PDF-
+  if (buffer.length >= 5 && buffer.toString('ascii', 0, 5) === '%PDF-') {
+    return 'application/pdf';
+  }
+
+  return null;
+}
 
 @Injectable()
 export class MediaService extends BaseTenantRepository<MediaEntity> implements OnModuleInit {
@@ -73,7 +135,36 @@ export class MediaService extends BaseTenantRepository<MediaEntity> implements O
       throw new BadRequestException(ResponseMessages.TENANT_CONTEXT_MISSING);
     }
 
-    const ext = path.extname(file.originalname) || '';
+    if (!file.buffer || file.buffer.length === 0) {
+      throw new BadRequestException('Dosya içeriği boş olamaz.');
+    }
+
+    if (file.size > MAX_FILE_SIZE || file.buffer.length > MAX_FILE_SIZE) {
+      throw new BadRequestException('Dosya boyutu 10MB sınırını aşamaz.');
+    }
+
+    const declaredMime = (file.mimetype || '').toLowerCase().trim();
+    const normalizedDeclared = declaredMime === 'image/jpg' ? 'image/jpeg' : declaredMime;
+
+    if (!ALLOWED_MIME_TYPES.includes(normalizedDeclared)) {
+      throw new BadRequestException(
+        `Desteklenmeyen dosya türü: ${file.mimetype}. İzin verilen türler: ${ALLOWED_MIME_TYPES.join(', ')}`,
+      );
+    }
+
+    const detectedMime = detectMimeTypeFromMagicBytes(file.buffer);
+    if (!detectedMime || detectedMime !== normalizedDeclared) {
+      throw new BadRequestException('Dosya içeriği bildirilen mime türü ile eşleşmiyor veya dosya bozuk.');
+    }
+
+    const MIME_EXTENSIONS: Record<string, string> = {
+      'image/jpeg': '.jpg',
+      'image/png': '.png',
+      'image/webp': '.webp',
+      'image/gif': '.gif',
+      'application/pdf': '.pdf',
+    };
+    const ext = MIME_EXTENSIONS[detectedMime] ?? '';
     const fileKey = `tenant_${subdomain}/${folder}/${randomUUID()}${ext}`;
 
     await this.minioClient.putObject(
@@ -81,13 +172,13 @@ export class MediaService extends BaseTenantRepository<MediaEntity> implements O
       fileKey,
       file.buffer,
       file.size,
-      { 'Content-Type': file.mimetype },
+      { 'Content-Type': detectedMime },
     );
 
     const media = await this.insertRow({
       file_key: fileKey,
       original_name: file.originalname,
-      mime_type: file.mimetype,
+      mime_type: detectedMime,
       size: file.size,
       entity_type: entityType ?? null,
       entity_id: entityId ?? null,
@@ -169,10 +260,15 @@ export class MediaService extends BaseTenantRepository<MediaEntity> implements O
     const media = await this.findById(id);
     if (!media) throw new NotFoundException(ResponseMessages.NOT_FOUND);
 
-    try {
-      await this.minioClient.removeObject(this.bucketName, media.fileKey);
-    } catch (error: any) {
-      this.logger.warn(`MinIO file removal warning: ${error?.message || error}`);
+    const fileKey = (media as any).file_key ?? media.fileKey;
+    if (fileKey) {
+      try {
+        await this.minioClient.removeObject(this.bucketName, fileKey);
+      } catch (error: any) {
+        this.logger.warn(`MinIO file removal warning: ${error?.message || error}`);
+      }
+    } else {
+      this.logger.warn(`Skipping MinIO removal for media ${id}: file key is missing`);
     }
 
     const deleted = await this.softDeleteRow(id);

@@ -2,8 +2,18 @@
  * Live End-to-End (E2E) Test Suite for Multi-Tenant WaaS Platform & Admin Panel API
  * Tests against live Heroku API: https://waas-api-demo-e67aa57945a7.herokuapp.com/api/v1
  */
+export {};
 
 const BASE_URL = process.env.API_URL || 'https://waas-api-demo-e67aa57945a7.herokuapp.com/api/v1';
+const superAdminEmail = process.env.E2E_SUPERADMIN_EMAIL;
+const superAdminPassword = process.env.E2E_SUPERADMIN_PASSWORD;
+const demoPassword = process.env.E2E_DEMO_PASSWORD || superAdminPassword;
+
+if (!superAdminEmail || !superAdminPassword) {
+  throw new Error(
+    'Missing required environment variables: E2E_SUPERADMIN_EMAIL and/or E2E_SUPERADMIN_PASSWORD',
+  );
+}
 
 interface TestResult {
   name: string;
@@ -65,7 +75,7 @@ async function main() {
   let superAdminToken = '';
   const testSubdomain = `shop-${Date.now().toString().slice(-6)}`;
   const testEmail = `admin_${Date.now().toString().slice(-4)}@platform.com`;
-  const testPassword = 'TestPassword123!';
+  const testPassword = demoPassword;
 
   // TEST 1: Health check endpoint
   await runTest('1. Health Check (GET /health)', async () => {
@@ -97,17 +107,9 @@ async function main() {
         const login = await request('/auth/login', {
           method: 'POST',
           body: JSON.stringify({
-            email: 'admin_5582@platform.com',
-            password: 'TestPassword123!',
+            email: superAdminEmail,
+            password: superAdminPassword,
           }),
-        }).catch(async () => {
-          return request('/auth/login', {
-            method: 'POST',
-            body: JSON.stringify({
-              email: 'admin@platform.com',
-              password: 'TestPassword123!',
-            }),
-          });
         });
         superAdminToken = login.accessToken;
         return { action: 'LOGGED_IN', user: login.user };

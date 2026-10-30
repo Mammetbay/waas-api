@@ -15,6 +15,9 @@ export class UserEntity extends BaseEntity {
   @Column({ name: 'password_hash', select: false })
   passwordHash: string;
 
+  @Column({ name: 'refresh_token_hash', type: 'varchar', nullable: true, select: false })
+  refreshTokenHash?: string | null;
+
   @Column({ type: 'enum', enum: UserRoles, default: UserRoles.TENANT_ADMIN })
   role: UserRoles;
 

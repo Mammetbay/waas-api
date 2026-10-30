@@ -37,6 +37,15 @@ export class AuthController {
     return BaseResponse.ok(data, ResponseMessages.SUCCESS);
   }
 
+  @Post('logout')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Logout and revoke current refresh token' })
+  async logout(@CurrentUser() user: IJwtPayload) {
+    const result = await this.authService.logout(user.sub);
+    return BaseResponse.ok(result, ResponseMessages.SUCCESS);
+  }
+
   @Get('me')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)

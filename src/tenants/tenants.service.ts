@@ -1,6 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { TenantEntity } from './tenants.entity';
 import { CreateTenantRequestDto } from './dto/requests/create-tenant-request.dto';
 import { UpdateTenantRequestDto } from './dto/requests/update-tenant-request.dto';
@@ -18,6 +18,7 @@ export class TenantsService {
     private readonly tenantRepo: Repository<TenantEntity>,
     private readonly tenantMigrationService: TenantMigrationService,
     private readonly usersService: UsersService,
+    private readonly dataSource: DataSource,
   ) {}
 
   private normalizeCustomDomain(domain?: string): string | undefined {
@@ -31,8 +32,17 @@ export class TenantsService {
       .split(':')[0];
   }
 
-  async createTenant(dto: CreateTenantRequestDto): Promise<TenantEntity> {
+  async createTenant(
+    dto: CreateTenantRequestDto,
+    options?: {
+      beforeCommit?: (manager: EntityManager, tenant: TenantEntity) => Promise<void>;
+    },
+  ): Promise<TenantEntity> {
     const cleanSubdomain = dto.subdomain.trim().toLowerCase();
+    if (!/^[a-z0-9-]+$/.test(cleanSubdomain)) {
+      throw new BadRequestException('Subdomain can only contain lowercase letters, numbers, and hyphens');
+    }
+
     const existing = await this.tenantRepo.findOne({
       where: { subdomain: cleanSubdomain },
     });
@@ -51,37 +61,68 @@ export class TenantsService {
     }
 
     const schemaName = `tenant_${cleanSubdomain.replace(/-/g, '_')}`;
-
-    // 1. Provision isolated PostgreSQL schema and run all versioned migrations
-    await this.tenantMigrationService.provisionTenantSchema(schemaName, dto.businessName);
-
-    // 2. Save tenant metadata in public.tenants
-    const tenant = this.tenantRepo.create({
-      businessName: dto.businessName,
-      subdomain: cleanSubdomain,
-      customDomain: cleanCustomDomain,
-      schemaName,
-      businessType: dto.businessType,
-      activeModules: dto.activeModules,
-      ownerEmail: dto.ownerEmail,
-      monthlyFee: dto.monthlyFee ?? 0,
-      schemaVersion: this.tenantMigrationService.getLatestVersion(),
-      status: Status.ACTIVE,
-    });
-    const savedTenant = await this.tenantRepo.save(tenant);
-
-    // 3. Automatically create initial Tenant-Admin user if credentials provided
-    if (dto.ownerEmail && dto.adminPassword) {
-      await this.usersService.createWithPassword({
-        fullName: dto.adminFullName || `${dto.businessName} Admin`,
-        email: dto.ownerEmail,
-        password: dto.adminPassword,
-        role: UserRoles.TENANT_ADMIN,
-        tenantSubdomain: cleanSubdomain,
-      });
+    if (!/^[a-z0-9_]+$/.test(schemaName)) {
+      throw new BadRequestException(`Invalid schema name: ${schemaName}`);
     }
 
-    return savedTenant;
+    // 0. Claim the schema exclusively. Plain CREATE SCHEMA (no IF NOT EXISTS) fails if it already
+    // exists, so this request only ever drops a schema it created itself (never another tenant's data).
+    try {
+      await this.dataSource.query(`CREATE SCHEMA "${schemaName}"`);
+    } catch {
+      throw new ConflictException(`Schema "${schemaName}" already exists. Subdomain is taken or a previous provisioning left it behind.`);
+    }
+
+    try {
+      // 1. Provision isolated PostgreSQL schema and run all versioned migrations
+      await this.tenantMigrationService.provisionTenantSchema(schemaName, dto.businessName);
+
+      // 2. Run public.tenants insert + admin user insert (+ optional beforeCommit hook) inside one transaction
+      return await this.dataSource.transaction(async (manager) => {
+        const tenantRepo = manager.getRepository(TenantEntity);
+
+        const tenant = tenantRepo.create({
+          businessName: dto.businessName,
+          subdomain: cleanSubdomain,
+          customDomain: cleanCustomDomain,
+          schemaName,
+          businessType: dto.businessType,
+          activeModules: dto.activeModules,
+          ownerEmail: dto.ownerEmail,
+          monthlyFee: dto.monthlyFee ?? 0,
+          schemaVersion: this.tenantMigrationService.getLatestVersion(),
+          status: Status.ACTIVE,
+        });
+        const savedTenant = await tenantRepo.save(tenant);
+
+        // 3. Automatically create initial Tenant-Admin user if credentials provided
+        if (dto.ownerEmail && dto.adminPassword) {
+          await this.usersService.createWithPassword(
+            {
+              fullName: dto.adminFullName || `${dto.businessName} Admin`,
+              email: dto.ownerEmail,
+              password: dto.adminPassword,
+              role: UserRoles.TENANT_ADMIN,
+              tenantSubdomain: cleanSubdomain,
+            },
+            manager,
+          );
+        }
+
+        if (options?.beforeCommit) {
+          await options.beforeCommit(manager, savedTenant);
+        }
+
+        return savedTenant;
+      });
+    } catch (error) {
+      try {
+        await this.dataSource.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
+      } catch (dropErr) {
+        // preserve original error
+      }
+      throw error;
+    }
   }
 
   async checkSubdomainAvailability(subdomain: string): Promise<{ subdomain: string; available: boolean }> {

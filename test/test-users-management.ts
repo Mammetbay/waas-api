@@ -7,7 +7,18 @@
  * 4. Super-Admin deactivates / deletes user (DELETE /users/:id)
  */
 
+export {};
+
 const API_BASE = 'https://waas-api-demo-e67aa57945a7.herokuapp.com/api/v1';
+const superAdminEmail = process.env.E2E_SUPERADMIN_EMAIL;
+const superAdminPassword = process.env.E2E_SUPERADMIN_PASSWORD;
+const demoPassword = process.env.E2E_DEMO_PASSWORD;
+
+if (!superAdminEmail || !superAdminPassword || !demoPassword) {
+  throw new Error(
+    'Missing required environment variables: E2E_SUPERADMIN_EMAIL, E2E_SUPERADMIN_PASSWORD, and/or E2E_DEMO_PASSWORD',
+  );
+}
 
 async function request(path: string, options: any = {}) {
   const url = `${API_BASE}${path}`;
@@ -34,8 +45,8 @@ async function run() {
   const loginRes = await request('/auth/login', {
     method: 'POST',
     body: JSON.stringify({
-      email: 'admin_5582@platform.com',
-      password: 'TestPassword123!',
+      email: superAdminEmail,
+      password: superAdminPassword,
     }),
   });
   const token = loginRes.accessToken;
@@ -56,7 +67,7 @@ async function run() {
     body: JSON.stringify({
       fullName: 'Mustafa Demir (Test Mağaza Müdürü)',
       email: testEmail,
-      password: 'InitialPassword123!',
+      password: demoPassword,
       role: 'TENANT_ADMIN',
       tenantSubdomain: 'shop-438548',
     }),
@@ -77,7 +88,7 @@ async function run() {
       body: JSON.stringify({
         fullName: 'Hacker SuperAdmin',
         email: `hacker_${Date.now()}@test.com`,
-        password: 'HackerPassword123!',
+        password: `${demoPassword}_fake`,
         role: 'SUPER_ADMIN',
       }),
     });

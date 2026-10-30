@@ -25,6 +25,9 @@ export class TenantMigrationService implements OnApplicationBootstrap {
       await this.dataSource.query(
         `CREATE UNIQUE INDEX IF NOT EXISTS idx_tenants_custom_domain ON public.tenants (custom_domain) WHERE custom_domain IS NOT NULL AND deleted_at IS NULL`,
       );
+      await this.dataSource.query(
+        `ALTER TABLE public.users ADD COLUMN IF NOT EXISTS refresh_token_hash VARCHAR NULL`,
+      );
       await this.migrateAllTenants();
     } catch (error) {
       this.logger.error('Failed to auto-migrate tenants on bootstrap', error);

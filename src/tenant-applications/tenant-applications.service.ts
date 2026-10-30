@@ -70,22 +70,26 @@ export class TenantApplicationsService {
     const initialPassword = dto.adminPassword || `Admin!${randomBytes(4).toString('hex')}`;
     const activeModules = this.getDefaultModulesForBusinessType(application.businessType);
 
-    // 1. Automatically provision tenant schema, tables, and admin user
-    const tenant = await this.tenantsService.createTenant({
-      businessName: application.businessName,
-      subdomain: application.desiredSubdomain,
-      businessType: application.businessType,
-      activeModules,
-      ownerEmail: application.ownerEmail,
-      monthlyFee: dto.monthlyFee ?? 0,
-      adminFullName: application.ownerFullName,
-      adminPassword: initialPassword,
-    });
-
-    // 2. Update application status to APPROVED
-    application.status = ApplicationStatus.APPROVED;
-    if (dto.adminNotes) application.adminNotes = dto.adminNotes;
-    await this.applicationRepo.save(application);
+    // 1. Automatically provision tenant schema, tables, public.tenants row, admin user, and approve application inside one atomic transaction
+    const tenant = await this.tenantsService.createTenant(
+      {
+        businessName: application.businessName,
+        subdomain: application.desiredSubdomain,
+        businessType: application.businessType,
+        activeModules,
+        ownerEmail: application.ownerEmail,
+        monthlyFee: dto.monthlyFee ?? 0,
+        adminFullName: application.ownerFullName,
+        adminPassword: initialPassword,
+      },
+      {
+        beforeCommit: async (manager) => {
+          application.status = ApplicationStatus.APPROVED;
+          if (dto.adminNotes) application.adminNotes = dto.adminNotes;
+          await manager.getRepository(TenantApplicationEntity).save(application);
+        },
+      },
+    );
 
     return {
       application,

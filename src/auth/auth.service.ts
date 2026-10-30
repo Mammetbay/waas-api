@@ -45,7 +45,7 @@ export class AuthService {
       tenantSubdomain: dto.tenantSubdomain,
     });
 
-    return this.buildAuthTokens(user);
+    return this.buildAuthTokensAndSaveHash(user);
   }
 
   async login(dto: LoginRequestDto) {
@@ -59,30 +59,50 @@ export class AuthService {
       throw new UnauthorizedException(ResponseMessages.UNAUTHORIZED);
     }
 
-    return this.buildAuthTokens(user);
+    return this.buildAuthTokensAndSaveHash(user);
   }
 
   async refreshToken(dto: RefreshTokenRequestDto) {
+    const refreshSecret =
+      this.configService.get<string>('JWT_REFRESH_SECRET') ||
+      (this.configService.get<string>('NODE_ENV') !== 'production'
+        ? 'dev-fallback-refresh-secret-never-use-in-production'
+        : (() => {
+            throw new Error('FATAL: JWT_REFRESH_SECRET environment variable is missing in production!');
+          })());
+
+    let payload: IJwtPayload;
     try {
-      const refreshSecret = this.configService.get<string>('JWT_REFRESH_SECRET') ||
-        (this.configService.get<string>('NODE_ENV') !== 'production'
-          ? 'dev-fallback-refresh-secret-never-use-in-production'
-          : (() => {
-              throw new Error('FATAL: JWT_REFRESH_SECRET environment variable is missing in production!');
-            })());
-      const payload: IJwtPayload = await this.jwtService.verifyAsync(dto.refreshToken, {
+      payload = await this.jwtService.verifyAsync(dto.refreshToken, {
         secret: refreshSecret,
       });
-
-      const user = await this.usersService.findById(payload.sub);
-      if (!user || user.status !== Status.ACTIVE) {
-        throw new UnauthorizedException(ResponseMessages.UNAUTHORIZED);
-      }
-
-      return this.buildAuthTokens(user);
     } catch {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
+
+    const user = await this.usersService.findByIdWithRefreshToken(payload.sub);
+    if (!user || user.status !== Status.ACTIVE) {
+      throw new UnauthorizedException(ResponseMessages.UNAUTHORIZED);
+    }
+
+    if (!user.refreshTokenHash) {
+      throw new UnauthorizedException('Refresh token has been revoked');
+    }
+
+    const isMatch = await bcrypt.compare(dto.refreshToken, user.refreshTokenHash);
+    if (!isMatch) {
+      // Mismatch or reused token: immediately revoke token family
+      await this.usersService.updateRefreshTokenHash(user.id, null);
+      throw new UnauthorizedException('Refresh token mismatch. Token revoked.');
+    }
+
+    // Rotate: issue new token pair and store new hash
+    return this.buildAuthTokensAndSaveHash(user);
+  }
+
+  async logout(userId: string) {
+    await this.usersService.updateRefreshTokenHash(userId, null);
+    return { success: true };
   }
 
   async getMe(userId: string) {
@@ -104,6 +124,13 @@ export class AuthService {
     const newHash = await bcrypt.hash(dto.newPassword, 10);
     await this.usersService.updatePassword(userId, newHash);
     return { success: true };
+  }
+
+  private async buildAuthTokensAndSaveHash(user: { id: string; email: string; role: UserRoles; fullName: string; tenantSubdomain?: string }) {
+    const tokens = this.buildAuthTokens(user);
+    const hash = await bcrypt.hash(tokens.refreshToken, 10);
+    await this.usersService.updateRefreshTokenHash(user.id, hash);
+    return tokens;
   }
 
   private buildAuthTokens(user: { id: string; email: string; role: UserRoles; fullName: string; tenantSubdomain?: string }) {

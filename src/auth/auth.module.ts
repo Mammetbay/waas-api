@@ -14,9 +14,17 @@ import { UsersModule } from '../users/users.module';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        secret: config.get<string>('JWT_ACCESS_SECRET', 'super-secret-access-key-change-in-prod'),
-      }),
+      useFactory: (config: ConfigService) => {
+        const secret =
+          config.get<string>('JWT_ACCESS_SECRET') ||
+          (config.get<string>('NODE_ENV') !== 'production'
+            ? 'dev-fallback-access-secret-never-use-in-production'
+            : undefined);
+        if (!secret) {
+          throw new Error('FATAL: JWT_ACCESS_SECRET environment variable is missing in production!');
+        }
+        return { secret };
+      },
     }),
   ],
   controllers: [AuthController],

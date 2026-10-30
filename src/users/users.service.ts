@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { UserEntity } from './users.entity';
 import { UpdateUserRequestDto } from './dto/requests/update-user-request.dto';
@@ -78,27 +78,43 @@ export class UsersService {
     return this.usersRepo.save(user);
   }
 
-  async createWithPassword(data: {
-    fullName: string;
-    email: string;
-    password: string;
-    role: UserRoles;
-    tenantSubdomain?: string;
-  }): Promise<UserEntity> {
-    const existing = await this.usersRepo.findOne({ where: { email: data.email } });
+  async createWithPassword(
+    data: {
+      fullName: string;
+      email: string;
+      password: string;
+      role: UserRoles;
+      tenantSubdomain?: string;
+    },
+    manager?: EntityManager,
+  ): Promise<UserEntity> {
+    const repo = manager ? manager.getRepository(UserEntity) : this.usersRepo;
+    const existing = await repo.findOne({ where: { email: data.email } });
     if (existing) {
       throw new BadRequestException('Email is already registered');
     }
 
     const passwordHash = await bcrypt.hash(data.password, 10);
-    const user = this.usersRepo.create({
+    const user = repo.create({
       fullName: data.fullName,
       email: data.email,
       passwordHash,
       role: data.role,
       tenantSubdomain: data.tenantSubdomain,
     });
-    return this.usersRepo.save(user);
+    return repo.save(user);
+  }
+
+  async findByIdWithRefreshToken(id: string): Promise<UserEntity | null> {
+    return this.usersRepo
+      .createQueryBuilder('u')
+      .addSelect('u.refreshTokenHash')
+      .where('u.id = :id', { id })
+      .getOne();
+  }
+
+  async updateRefreshTokenHash(id: string, hash: string | null): Promise<void> {
+    await this.usersRepo.update(id, { refreshTokenHash: hash });
   }
 
   async update(id: string, dto: UpdateUserRequestDto): Promise<UserEntity> {
@@ -108,13 +124,18 @@ export class UsersService {
       user.tenantSubdomain = dto.tenantSubdomain ? dto.tenantSubdomain.trim() : undefined;
     }
     if (dto.role !== undefined) user.role = dto.role;
-    if (dto.status !== undefined) user.status = dto.status;
+    if (dto.status !== undefined) {
+      user.status = dto.status;
+      if (dto.status === Status.PASSIVE) {
+        user.refreshTokenHash = null;
+      }
+    }
     return this.usersRepo.save(user);
   }
 
   async resetStaffPassword(id: string, newPasswordPlain: string): Promise<void> {
     const passwordHash = await bcrypt.hash(newPasswordPlain, 10);
-    await this.usersRepo.update(id, { passwordHash });
+    await this.usersRepo.update(id, { passwordHash, refreshTokenHash: null });
   }
 
   async updateRole(id: string, dto: UpdateUserRoleRequestDto): Promise<UserEntity> {
@@ -124,12 +145,13 @@ export class UsersService {
   }
 
   async updatePassword(id: string, passwordHash: string): Promise<void> {
-    await this.usersRepo.update(id, { passwordHash });
+    await this.usersRepo.update(id, { passwordHash, refreshTokenHash: null });
   }
 
   async remove(id: string): Promise<{ id: string }> {
     const user = await this.findById(id);
     user.status = Status.PASSIVE;
+    user.refreshTokenHash = null;
     await this.usersRepo.softRemove(user);
     return { id };
   }

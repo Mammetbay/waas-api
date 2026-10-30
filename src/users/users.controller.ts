@@ -95,11 +95,23 @@ export class UsersController {
     const target = await this.usersService.findUserForActor(currentUser, id);
 
     if (currentUser.role === UserRoles.TENANT_ADMIN) {
+      const isSelf = currentUser.sub === target.id;
+
+      if (!isSelf && target.role !== UserRoles.STAFF) {
+        throw new ForbiddenException(
+          'Tenant-Admin başka bir yönetici veya süper admin hesabını güncelleyemez.',
+        );
+      }
+
       if (dto.role && dto.role !== target.role) {
         throw new ForbiddenException('Tenant-Admin kullanıcı rollerini değiştiremez.');
       }
       if (dto.tenantSubdomain && dto.tenantSubdomain !== target.tenantSubdomain) {
         throw new ForbiddenException('Tenant-Admin kullanıcının tenantını değiştiremez.');
+      }
+
+      if (isSelf && dto.status && dto.status !== target.status) {
+        throw new ForbiddenException('Kendi hesap durumunuzu (status) değiştiremezsiniz.');
       }
     }
 

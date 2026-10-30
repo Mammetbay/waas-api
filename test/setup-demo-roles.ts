@@ -1,3 +1,15 @@
+export {};
+
+const superAdminEmail = process.env.E2E_SUPERADMIN_EMAIL;
+const superAdminPassword = process.env.E2E_SUPERADMIN_PASSWORD;
+const demoPassword = process.env.E2E_DEMO_PASSWORD;
+
+if (!superAdminEmail || !superAdminPassword || !demoPassword) {
+  throw new Error(
+    'Missing required environment variables: E2E_SUPERADMIN_EMAIL, E2E_SUPERADMIN_PASSWORD, and/or E2E_DEMO_PASSWORD',
+  );
+}
+
 async function main() {
   try {
     // 1. Login as SuperAdmin
@@ -5,9 +17,9 @@ async function main() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: 'admin_5582@platform.com',
-        password: 'TestPassword123!'
-      })
+        email: superAdminEmail,
+        password: superAdminPassword,
+      }),
     });
     const loginJson: any = await res.json();
     const token = loginJson.data?.accessToken;
@@ -33,7 +45,7 @@ async function main() {
         body: JSON.stringify({
           fullName: 'Ahmet Yılmaz (Mağaza Müdürü)',
           email: 'magaza_admin@demo.com',
-          password: 'Password123!',
+          password: demoPassword,
           role: 'TENANT_ADMIN',
           tenantSubdomain: testTenant.subdomain
         })
@@ -52,7 +64,7 @@ async function main() {
         body: JSON.stringify({
           fullName: 'Canan Kaya (Satış Personeli)',
           email: 'personel@demo.com',
-          password: 'Password123!',
+          password: demoPassword,
           role: 'STAFF',
           tenantSubdomain: testTenant.subdomain
         })
@@ -78,9 +90,9 @@ async function main() {
       }
     };
 
-    await testLogin('admin_5582@platform.com', 'TestPassword123!', 'SUPER_ADMIN');
-    await testLogin('magaza_admin@demo.com', 'Password123!', 'TENANT_ADMIN');
-    await testLogin('personel@demo.com', 'Password123!', 'STAFF');
+    await testLogin(superAdminEmail!, superAdminPassword!, 'SUPER_ADMIN');
+    await testLogin('magaza_admin@demo.com', demoPassword!, 'TENANT_ADMIN');
+    await testLogin('personel@demo.com', demoPassword!, 'STAFF');
 
   } catch (err: any) {
     console.error('Error in setup:', err.message);
